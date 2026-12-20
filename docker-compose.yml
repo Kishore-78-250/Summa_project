@@ -1,0 +1,73 @@
+name: invoice-intelligence
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: invoices
+      POSTGRES_USER: invoices
+      POSTGRES_PASSWORD: local-only-password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoices -d invoices"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ./services/api
+    environment:
+      APP_ENV: local
+      DATABASE_URL: postgresql+psycopg://invoices:local-only-password@postgres:5432/invoices
+      JWT_SECRET: local-compose-only-change-before-deployment-32
+      DEMO_ADMIN_EMAIL: ap@demo.local
+      DEMO_ADMIN_PASSWORD: local-dev-only
+      BLOB_MODE: local
+      BLOB_LOCAL_PATH: /app/data/documents
+      QUEUE_MODE: local
+      CORS_ORIGINS: http://localhost:5173,http://localhost:4173
+    ports:
+      - "8000:8000"
+    volumes:
+      - worker-data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+
+  worker:
+    build:
+      context: ./services/api
+    command: ["python", "-m", "app.worker"]
+    environment:
+      APP_ENV: local
+      DATABASE_URL: postgresql+psycopg://invoices:local-only-password@postgres:5432/invoices
+      JWT_SECRET: local-compose-only-change-before-deployment-32
+      BLOB_MODE: local
+      BLOB_LOCAL_PATH: /app/data/documents
+      QUEUE_MODE: local
+    volumes:
+      - worker-data:/app/data
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./services/web
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports:
+      - "4173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  worker-data:

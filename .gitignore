@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+coverage/
+data/
+*.db
+services/api/invoice-intelligence.db
+.local-data/
+.azure/.preview-temp/
+playwright-report/
+test-results/
